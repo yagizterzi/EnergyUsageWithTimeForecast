@@ -1,3 +1,4 @@
+#Burası 1. kısım olsun kütüphaneleri kurmak üzerine 
 from ucimlrepo import fetch_ucirepo
 import pandas as pd
 import numpy as np
@@ -13,6 +14,7 @@ import time
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
+#Burası modeli çalıştırmadan hemen önce olsun çünkü modele fitlemek üzerine bir kısım burası 
 def fit_model(df_chunk):
     X = df_chunk.drop(columns=["y", "ds"])
     y = df_chunk["y"]
@@ -27,6 +29,7 @@ def fit_model(df_chunk):
     return model
 
 def main():
+#Bu kısım logging ve time çalıştırıp databaseyi yükleme kullandığımız database https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption
     start_time = time.time()
     logging.info("Starting the main function")
 
@@ -35,6 +38,7 @@ def main():
     X = dataset.data.features
     y = dataset.data.targets
 
+   #Burası veriyi hazırlama kısmı veri temizleme vs gibi işlemler burda olacak  
     # Combine data
     df = pd.concat([X, y], axis=1)
 
@@ -56,7 +60,7 @@ def main():
     df_xgboost = df[["Global_active_power"]].reset_index()
     df_xgboost.columns = ["ds", "y"]
 
-    # Add date features
+    # Add date features ,  bu modelin çalışması için date featurelarının eklendiği kısım 
     df_xgboost["hour"] = df_xgboost["ds"].dt.hour
     df_xgboost["day"] = df_xgboost["ds"].dt.day
     df_xgboost["month"] = df_xgboost["ds"].dt.month
@@ -65,21 +69,21 @@ def main():
     # Clean NaN and infinite values
     df_xgboost.replace([np.inf, -np.inf], np.nan, inplace=True)
     df_xgboost.dropna(inplace=True)
-
+#Burası modelin train edilmeye başladığı kısım ilk train ve validation kısmı oluşturuluyor 
     # Split into train and test sets
     train_size = int(len(df_xgboost) * 0.8)
     train_df = df_xgboost[:train_size]
     test_df = df_xgboost[train_size:]
 
-    # Split train set into chunks
+    # Split train set into chunks bu optimize etmek için chunklara ayırma 
     num_chunks = 4
     train_chunks = np.array_split(train_df, num_chunks)
 
-    # Train model in parallel
+    # Train model in parallel bu da chunkları paralel train etme
     logging.info("Starting model training with multiprocessing")
     with Pool(num_chunks) as pool:
         models = pool.map(fit_model, train_chunks)
-
+#Burada model tahminleri yapıyor yaptıktan sonra da tahminler ile asıl değerler karşılaştırılıyor burasını istersen graphları ayrı bölme yaparsın istersen aynı yere koyarsın sana kalmış 
     # Make predictions
     logging.info("Making predictions")
     forecasts = [model.predict(test_df.drop(columns=["ds", "y"])) for model in models]
@@ -160,3 +164,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
